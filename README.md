@@ -2,6 +2,8 @@
 
 Windows 작업표시줄에서 **Codex / ChatGPT Work의 5시간·주간 잔여 사용량**을 확인하는 작은 트레이 프로그램입니다. 배터리 잔량처럼 숫자와 두 막대로 표시합니다. OpenAI 공식 제품은 아닙니다.
 
+[공개 시험 릴리스와 다운로드](https://github.com/ycshinbass/limitbar/releases/tag/v2.1.1-script) · [현재 개선 과제](docs/알려진문제.md)
+
 ![LimitBar 아이콘](assets/LimitBar.png)
 
 > **현재는 협업 개발용 시험 공개판입니다.** 모든 PC에서 바로 실행되는 안정판이 아닙니다. 미서명 EXE는 Smart App Control에서 차단될 수 있고, 스크립트 설치형도 Windows 실행 정책에 따라 차단될 수 있습니다. 설치 프로그램으로 묶는 것만으로 이 제한이 해결되지는 않습니다.
