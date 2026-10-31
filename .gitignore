@@ -1,0 +1,25 @@
+# 사용자 인증/개인 자료와 개발 결과는 공개하지 않습니다.
+/.private/
+/artifacts/
+/releases/
+/배포용 파일 모음/
+/.cache/
+/bin/
+/obj/
+__pycache__/
+.vscode/
+*.log
+*.lnk
+*.pfx
+*.p12
+*.snk
+*.key
+*.pem
+.env
+.env.*
+auth.json
+settings.json
+status.json
+usage-cache.json
+Thumbs.db
+[Dd]esktop.ini

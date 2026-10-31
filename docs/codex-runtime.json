@@ -1,0 +1,17 @@
+{
+  "version": "0.166.0",
+  "assets": [
+    {
+      "name": "codex-app-server-package-x86_64-pc-windows-msvc.tar.gz",
+      "size": 165654104,
+      "browser_download_url": "https://github.com/openai/codex/releases/download/rust-v0.166.0/codex-app-server-package-x86_64-pc-windows-msvc.tar.gz",
+      "digest": "sha256:2476ec968c64e9ae47f449446320e47a54d16f5436ce6eb95eec758584f12eb6"
+    },
+    {
+      "name": "codex-app-server-package-aarch64-pc-windows-msvc.tar.gz",
+      "size": 153395534,
+      "browser_download_url": "https://github.com/openai/codex/releases/download/rust-v0.166.0/codex-app-server-package-aarch64-pc-windows-msvc.tar.gz",
+      "digest": "sha256:c8d8cd06d1b91be81f92faf10f9a1c44ad54155fd96a377ce048b251b79fa256"
+    }
+  ]
+}

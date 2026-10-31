@@ -1,0 +1,3 @@
+﻿LimitBar 2.1.1-script
+PowerShell GUI installation package. Not the blocked native EXE.
+No security policy or trust settings are changed.
