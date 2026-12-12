@@ -1,6 +1,6 @@
 # LimitBar · 리미트바
 
-Windows 작업표시줄에서 **Codex / ChatGPT Work의 5시간·주간 잔여 사용량**을 확인하는 작은 트레이 프로그램입니다. 배터리 잔량처럼 숫자와 두 막대로 표시합니다. OpenAI 공식 제품은 아닙니다.
+Windows 작업표시줄에서 **Codex / ChatGPT Work와 Claude의 단기·주간 잔여 사용량**을 확인하는 작은 트레이 프로그램입니다. 배터리 잔량처럼 숫자와 두 막대로 표시합니다. OpenAI 공식 제품은 아닙니다.
 
 [공개 시험 릴리스와 다운로드](https://github.com/ycshinbass/limitbar/releases/tag/v2.1.1-script) · [현재 개선 과제](docs/알려진문제.md)
 
@@ -86,3 +86,8 @@ python scripts/Build-ScriptPackage.py
 배포물에는 제작자의 계정·이메일·토큰·설정·로그·실제 화면을 포함하지 않습니다. 계정 인증은 공식 구성요소와 브라우저에서 처리합니다. 문제를 올릴 때도 인증 파일·로그인 URL을 첨부하지 마세요.
 
 LimitBar는 [MIT 라이선스](LICENSE)입니다. 별도 연결 구성요소인 OpenAI Codex에는 Apache-2.0 등 해당 라이선스가 적용되며 [외부 고지](third_party/Codex-NOTICE.txt)를 보존합니다. [보안·개인정보 안내](SECURITY.md)를 참고하세요.
+
+
+## Python 트레이 추가
+
+Codex와 Claude를 함께 표시하는 src/PythonTray 방식을 추가했습니다. 공식 서명된 Python 실행기와 Windows 기본 API를 사용하며, 이 PC의 기존 WSL·Codex·Claude Code가 필요합니다. 사용법과 검증 범위는 docs/사용설명서.md의 2.4.0 항목을 참고하세요.
