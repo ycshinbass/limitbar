@@ -149,12 +149,23 @@ INK = rgb(227, 227, 227)
 MUTED = rgb(176, 180, 189)
 BLUE = rgb(138, 180, 248)
 BRAND_ICONS = {}
+# 트레이 아이콘 ID·표시 이름·공식 마크 파일·아이콘 배경·숫자 색을 한 곳에서 관리합니다.
+PROVIDERS = {
+    "codex": dict(ident=1, label="Codex", file="openai.ico", background=rgb(24, 30, 40), ink=WHITE),
+    "claude": dict(ident=2, label="Claude", file="claude.ico", background=rgb(249, 242, 233), ink=rgb(154, 66, 37)),
+    "gemini": dict(ident=3, label="Gemini", file="gemini.ico", background=rgb(24, 30, 40), ink=WHITE),
+}
+VERSION = "2.5.0"
+# 상세창은 서비스당 압축 카드 한 장입니다. 카드 3장이어도 기존(600)보다 낮게 유지합니다.
+CARD_TOP, CARD_HEIGHT, CARD_STEP = 56, 140, 150
+HEIGHT = CARD_TOP + len(PROVIDERS) * CARD_STEP + 56
+FOOTER = "3분마다 자동 갱신\n회색은 확인이 필요한 값입니다"
 
 
 def brand_icon(provider, pixels):
     key = provider, pixels
     if key not in BRAND_ICONS:
-        filename = "openai.ico" if provider == "codex" else "claude.ico"
+        filename = PROVIDERS[provider]["file"]
         image = user.LoadImageW(None, str(Path(__file__).parent / "assets" / filename), 1, pixels, pixels, 0x10)
         if not image:
             raise c.WinError(c.get_last_error())
@@ -188,8 +199,7 @@ def icon(snapshot, provider, pixels, mode="branded"):
         user.FillRect(dc, c.byref(bounds), brush)
         gdi.DeleteObject(brush)
 
-    background = rgb(249, 242, 233) if provider == "claude" else rgb(24, 30, 40)
-    rect(0, 0, 32, 32, background)
+    rect(0, 0, 32, 32, PROVIDERS[provider]["background"])
     old = stale(snapshot) or bool(snapshot.get("error"))
     choice = selected(snapshot)
     text = str(round(choice["remaining"])) if choice else "--"
@@ -200,7 +210,7 @@ def icon(snapshot, provider, pixels, mode="branded"):
     face = font(round(pixels * .64), 700)
     old_font = gdi.SelectObject(dc, face)
     gdi.SetBkMode(dc, 1)
-    gdi.SetTextColor(dc, rgb(145, 155, 168) if old else rgb(154, 66, 37) if provider == "claude" else WHITE)
+    gdi.SetTextColor(dc, rgb(145, 155, 168) if old else PROVIDERS[provider]["ink"])
     bounds = w.RECT(logo_size, 0, pixels, round(pixels * .77))
     # 작은 알림 영역에서도 세 자리 수가 잘리지 않도록 실제 글자 폭을 확인합니다.
     extent = w.SIZE()
@@ -242,7 +252,7 @@ def icon(snapshot, provider, pixels, mode="branded"):
 class Tray:
     def __init__(self):
         self.results = queue.Queue()
-        self.state = {"codex": {}, "claude": {}}
+        self.state = {name: {} for name in PROVIDERS}
         self.icons = {}
         self.busy = False
         self.last_refresh = 0
@@ -267,8 +277,8 @@ class Tray:
         self.scale = user.GetDpiForSystem() / 96 if hasattr(user, "GetDpiForSystem") else 1
         area = w.RECT()
         user.SystemParametersInfoW(0x30, 0, c.byref(area), 0)
-        self.scale = min(self.scale, (area.bottom - area.top - 36) / 640)
-        size = w.RECT(0, 0, self.px(464), self.px(600))
+        self.scale = min(self.scale, (area.bottom - area.top - 36) / HEIGHT)
+        size = w.RECT(0, 0, self.px(464), self.px(HEIGHT))
         api(user, "AdjustWindowRectExForDpi", w.BOOL, c.POINTER(w.RECT), w.DWORD, w.BOOL, w.DWORD, w.UINT)(
             c.byref(size), 0x00C80000, False, 0x80, round(96 * self.scale))
         self.outer_width, self.outer_height = size.right - size.left, size.bottom - size.top
@@ -285,29 +295,25 @@ class Tray:
             setting = w.DWORD(value)
             set_attribute(self.hwnd, attribute, c.byref(setting), c.sizeof(setting))
         self.fonts = [font(self.px(size), weight) for size, weight in
-                      ((24, 600), (13, 400), (19, 600), (11, 400), (12, 500), (36, 600), (14, 600))]
+                      ((22, 600), (13, 400), (17, 600), (11, 400), (12, 500), (28, 600), (14, 600))]
         self.labels = {}
-        self.add("STATIC", "사용량 한눈에", 24, 16, 410, 34, face=0)
-        self.add("STATIC", "Codex와 Claude의 남은 한도를 확인하세요", 24, 51, 416, 21,
-                 face=1, foreground=MUTED)
-        for provider, y in (("codex", 84), ("claude", 314)):
+        self.add("STATIC", "사용량 한눈에", 24, 14, 300, 32, face=0)
+        for index, provider in enumerate(PROVIDERS):
+            y = CARD_TOP + index * CARD_STEP
             fields = self.labels[provider] = {}
-            self.add("STATIC", "Codex" if provider == "codex" else "Claude", 84, y + 14, 210, 27,
-                     face=2, background=CARD)
-            fields["checked"] = self.add("STATIC", "연결 준비 중", 84, y + 42, 230, 17,
+            self.add("STATIC", PROVIDERS[provider]["label"], 68, y + 13, 92, 24, face=2, background=CARD)
+            fields["checked"] = self.add("STATIC", "", 164, y + 18, 170, 17,
                 face=3, foreground=MUTED, background=CARD)
-            fields["status"] = self.add("STATIC", "연결 중", 354, y + 25, 64, 18,
+            fields["status"] = self.add("STATIC", "연결 중", 354, y + 18, 64, 18,
                 face=3, foreground=BLUE, background=rgb(32, 48, 71), centered=True)
-            for name, x, label in (("short", 40, "5시간 잔여량"), ("weekly", 244, "주간 잔여량")):
-                fields[name + "_title"] = self.add("STATIC", label, x, y + 76, 180, 20, face=4, foreground=MUTED, background=CARD)
-                fields[name] = self.add("STATIC", "—", x, y + 96, 180, 49, face=5, background=CARD)
-                fields[name + "_reset"] = self.add("STATIC", "확인 중", x, y + 167, 180, 21,
-                    face=4, foreground=MUTED, background=CARD)
-                fields[name + "_date"] = self.add("STATIC", "", x, y + 190, 180, 17,
+            for name, x, label in (("short", 36, "5시간"), ("weekly", 244, "주간")):
+                fields[name + "_title"] = self.add("STATIC", label, x, y + 48, 196, 18, face=4, foreground=MUTED, background=CARD)
+                fields[name] = self.add("STATIC", "—", x, y + 64, 196, 36, face=5, background=CARD)
+                fields[name + "_reset"] = self.add("STATIC", "확인 중", x, y + 114, 196, 17,
                     face=3, foreground=MUTED, background=CARD)
-        self.footer = self.add("STATIC", "3분마다 자동 갱신\n회색은 확인이 필요한 값입니다", 24, 552, 244, 38,
-                              face=3, foreground=MUTED)
-        self.button = self.add("BUTTON", "새로고침", 282, 550, 162, 40, ident=101, face=6)
+        bottom = CARD_TOP + len(PROVIDERS) * CARD_STEP
+        self.footer = self.add("STATIC", FOOTER, 24, bottom + 4, 244, 38, face=3, foreground=MUTED)
+        self.button = self.add("BUTTON", "새로고침", 282, bottom + 2, 162, 40, ident=101, face=6)
         self.paint()
         user.SetTimer(self.hwnd, 1, 1000, None)
         self.refresh()
@@ -337,8 +343,8 @@ class Tray:
             value = self.state[name]
             old = stale(value) or bool(value.get("error"))
             fetched = value.get("fetchedAt")
-            checked = datetime.fromtimestamp(fetched).strftime("%m/%d %H:%M:%S") if fetched else None
-            self.text(fields["checked"], "마지막 확인 " + checked if checked else "사용량을 불러오는 중")
+            checked = datetime.fromtimestamp(fetched).strftime("%H:%M") if fetched else None
+            self.text(fields["checked"], checked + " 확인" if checked else "불러오는 중")
             self.text(fields["status"], "확인 중" if self.busy else "확인 필요" if old else "연결됨")
             status_bg = rgb(32, 48, 71) if self.busy else rgb(68, 53, 26) if old else rgb(25, 56, 42)
             status_fg = BLUE if self.busy else rgb(255, 217, 155) if old else rgb(151, 215, 172)
@@ -347,8 +353,7 @@ class Tray:
                 item = value.get(quota)
                 if quota == "short":
                     minutes = item["minutes"] if item else 300
-                    title = f"{minutes / 60:g}시간" if minutes % 60 == 0 else f"{minutes}분"
-                    self.text(fields["short_title"], title + " 잔여량")
+                    self.text(fields["short_title"], f"{minutes / 60:g}시간" if minutes % 60 == 0 else f"{minutes}분")
                 self.text(fields[quota], percent(item) if item else "—")
                 self.control_colors[fields[quota]] = (MUTED if old or not item else INK), CARD
                 reset = item.get("resetsAt") if item else None
@@ -356,15 +361,15 @@ class Tray:
                     minutes = max(1, math.ceil((reset - time.time()) / 60))
                     days, hours, mins = minutes // 1440, minutes % 1440 // 60, minutes % 60
                     relative = f"{days}일 {hours}시간" if days else f"{hours}시간 {mins}분" if hours else f"{mins}분"
-                    self.text(fields[quota + "_reset"], relative + " 후 초기화")
                     stamp = datetime.fromtimestamp(math.ceil(reset))
-                    self.text(fields[quota + "_date"], stamp.strftime("%m/%d %H:%M"))
+                    clock = stamp.strftime("%H:%M" if stamp.date() == datetime.now().date() else "%m/%d %H:%M")
+                    self.text(fields[quota + "_reset"], f"{relative} 후 · {clock}")
+                elif item and item["remaining"] >= 100 and not old:
+                    self.text(fields[quota + "_reset"], "사용 전 · 가득 참")
                 else:
-                    pending = not fetched
-                    self.text(fields[quota + "_reset"], "한도 확인 중" if pending else "초기화 확인 필요" if item else "제공되지 않은 한도")
-                    self.text(fields[quota + "_date"], "연결 후 표시됩니다" if pending else "다음 조회 때 확인합니다" if item else "서버에서 값 미제공")
+                    self.text(fields[quota + "_reset"], "확인 중" if not fetched else "초기화 확인 필요" if item else "값 미제공")
         errors = [value["error"] for value in self.state.values() if value.get("error")]
-        self.text(self.footer, errors[0] if errors else "3분마다 자동 갱신\n회색은 확인이 필요한 값입니다")
+        self.text(self.footer, errors[0] if errors else FOOTER)
         self.text(self.button, "확인 중…" if self.busy else "새로고침")
         for handle in self.control_colors:
             user.InvalidateRect(handle, None, False)
@@ -374,22 +379,23 @@ class Tray:
         bounds = w.RECT()
         user.GetClientRect(self.hwnd, c.byref(bounds))
         user.FillRect(dc, c.byref(bounds), self.brushes[SURFACE])
-        for name, y in (("codex", 84), ("claude", 314)):
-            def box(x, top, width, height, fill, radius):
-                roundbox(dc, (self.px(x), self.px(top), self.px(x + width), self.px(top + height)), fill, self.px(radius))
-            box(20, y, 424, 218, CARD, 20)
+        def box(x, top, width, height, fill, radius):
+            roundbox(dc, (self.px(x), self.px(top), self.px(x + width), self.px(top + height)), fill, self.px(radius))
+        for index, name in enumerate(PROVIDERS):
+            y = CARD_TOP + index * CARD_STEP
+            box(20, y, 424, CARD_HEIGHT, CARD, 18)
             status_bg = self.control_colors[self.labels[name]["status"]][1]
-            box(346, y + 19, 80, 30, status_bg, 15)
-            size = self.px(32)
-            user.DrawIconEx(dc, self.px(40), self.px(y + 17), brand_icon(name, size), size, size, 0, None, 3)
+            box(346, y + 12, 80, 30, status_bg, 15)
+            size = self.px(24)
+            user.DrawIconEx(dc, self.px(36), self.px(y + 13), brand_icon(name, size), size, size, 0, None, 3)
             value = self.state[name]
             old = stale(value) or bool(value.get("error"))
-            for quota, x in (("short", 40), ("weekly", 244)):
+            for quota, x in (("short", 36), ("weekly", 244)):
                 item = value.get(quota)
-                box(x, y + 151, 180, 6, rgb(59, 62, 69), 3)
+                box(x, y + 104, 184, 6, rgb(59, 62, 69), 3)
                 if item and item["remaining"] > 0:
                     fill = rgb(154, 160, 166) if old else rgb(242, 184, 181) if item["remaining"] <= 20 else rgb(255, 221, 165) if item["remaining"] <= 50 else BLUE
-                    box(x, y + 151, 180 * item["remaining"] / 100, 6, fill, 3)
+                    box(x, y + 104, 184 * item["remaining"] / 100, 6, fill, 3)
 
     def draw_button(self, item):
         dc, rect = item.dc, item.rect
@@ -433,19 +439,22 @@ class Tray:
                 if process.returncode:
                     raise ValueError("collector failed")
                 value = json.loads(output.decode("utf-8"))
-                if not isinstance(value.get("codex"), dict) or not isinstance(value.get("claude"), dict):
+                if not isinstance(value, dict) or not isinstance(value.get("codex"), dict) or not isinstance(value.get("claude"), dict):
                     raise ValueError("invalid result")
-                self.results.put(value)
+                if not isinstance(value.get("gemini"), dict):
+                    # WSL 쪽 수집기가 아직 2.4.x이면 Gemini만 확인 필요로 둡니다.
+                    value["gemini"] = dict(error="Gemini: WSL 수집기(collect.py) 갱신이 필요합니다.")
+                self.results.put({name: value[name] for name in PROVIDERS})
             except (OSError, ValueError, subprocess.TimeoutExpired):
-                self.results.put({name: dict(error="연결 확인 필요 · 3분 뒤 재시도합니다.") for name in ("codex", "claude")})
+                self.results.put({name: dict(error="연결 확인 필요 · 3분 뒤 재시도합니다.") for name in PROVIDERS})
         threading.Thread(target=worker, daemon=True).start()
 
     def paint(self, force=False):
         pixels = max(16, self.px(16))
-        for ident, name in enumerate(("codex", "claude"), 1):
+        for name, spec in PROVIDERS.items():
+            ident, label = spec["ident"], spec["label"]
             value = self.state[name]
             old = stale(value) or bool(value.get("error"))
-            label = "Codex" if name == "codex" else "Claude"
             short, week = value.get("short"), value.get("weekly")
             short_name = "5시간" if not short or short["minutes"] == 300 else f'{short["minutes"] / 60:g}시간'
             tip = f"{label} · {short_name} {percent(short)} / 주간 {percent(week)}" + (" · 확인 필요" if old else "")
@@ -466,8 +475,8 @@ class Tray:
 
     def save(self):
         # 인증과 계정 식별자는 수집하지 않습니다. 로컬 사용량만 진단에 보관합니다.
-        (DATA / "status.json").write_text(json.dumps(dict(pid=os.getpid(), version="2.4.2-dark",
-            icons=2, iconMode=self.icon_mode, busy=self.busy, providers=self.state), ensure_ascii=False), encoding="utf-8")
+        (DATA / "status.json").write_text(json.dumps(dict(pid=os.getpid(), version=VERSION,
+            icons=len(PROVIDERS), iconMode=self.icon_mode, busy=self.busy, providers=self.state), ensure_ascii=False), encoding="utf-8")
 
     def popup(self):
         area = w.RECT()
@@ -479,7 +488,7 @@ class Tray:
 
     def menu(self):
         menu = user.CreatePopupMenu()
-        user.AppendMenuW(menu, 0, 103, "Codex · Claude 잔여량")
+        user.AppendMenuW(menu, 0, 103, " · ".join(spec["label"] for spec in PROVIDERS.values()) + " 잔여량")
         user.AppendMenuW(menu, 0, 101, "지금 새로고침")
         user.AppendMenuW(menu, 0x800, 0, "3분마다 자동 갱신")
         user.AppendMenuW(menu, 8 if self.icon_mode == "branded" else 0, 105, "트레이: 회사 마크 + 잔여 숫자")
@@ -616,7 +625,7 @@ if __name__ == "__main__":
             current = api(kernel, "GetCurrentProcess", w.HANDLE)()
             # Windows가 처음 사용하는 글꼴·그리기 자원을 캐시한 뒤 누수량을 비교합니다.
             def render_checks():
-                for provider in ("codex", "claude"):
+                for provider in PROVIDERS:
                     for mode in ("branded", "logo"):
                         for pixels in (16, 20, 24, 28, 32):
                             for remaining in (0, 20, 50, 79, 100):
@@ -627,7 +636,7 @@ if __name__ == "__main__":
             before = resources(current, 0)
             render_checks()
             assert resources(current, 0) <= before + 2
-            print("PASS: Win64 tray ABI, 100 provider/mode/DPI/percentage icons, GDI handle cleanup")
+            print(f"PASS: Win64 tray ABI, {len(PROVIDERS) * 50} provider/mode/DPI/percentage icons, GDI handle cleanup")
             sys.exit(0)
         mutex = kernel.CreateMutexW(None, False, "Local\\LimitBar.PythonTray.Main")
         if c.get_last_error() == 183:
